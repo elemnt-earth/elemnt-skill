@@ -1,0 +1,24 @@
+{
+  "name": "elemnt",
+  "version": "1.3.0",
+  "description": "ELEMNT ecosystem expert and operator for Claude. Hand it an API key and it imports data, builds tiles through the platform, queries features, searches places on place.elemnt.earth, picks basemaps from carto.elemnt.earth, and turns a collection into a MapLibre style.json plus HTML map preview.",
+  "author": {
+    "name": "ELEMNT",
+    "url": "https://elemnt.earth"
+  },
+  "homepage": "https://elemnt.earth",
+  "repository": "https://github.com/elemnt-earth/elemnt-skill",
+  "license": "MIT",
+  "keywords": [
+    "elemnt",
+    "geospatial",
+    "cloud-native",
+    "pmtiles",
+    "geoparquet",
+    "ogc-api-features",
+    "maplibre",
+    "vector-tiles",
+    "overture",
+    "basemap"
+  ]
+}

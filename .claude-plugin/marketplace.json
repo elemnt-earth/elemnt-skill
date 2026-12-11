@@ -1,0 +1,22 @@
+{
+  "name": "elemnt-skill",
+  "description": "Claude plugins for ELEMNT, the cloud-native geospatial data platform",
+  "owner": {
+    "name": "ELEMNT",
+    "url": "https://elemnt.earth"
+  },
+  "metadata": {
+    "version": "1.3.0"
+  },
+  "plugins": [
+    {
+      "name": "elemnt",
+      "source": "./plugins/elemnt",
+      "description": "ELEMNT expert and operator: run app.elemnt.earth with your API key (import, schema, tiles, features, views, pipelines, export, jobs, modules), search places, pick basemaps, and build a MapLibre style.json plus map preview",
+      "version": "1.3.0",
+      "category": "geospatial",
+      "tags": ["elemnt", "geospatial", "pmtiles", "ogc", "maplibre", "overture", "basemap"],
+      "strict": true
+    }
+  ]
+}

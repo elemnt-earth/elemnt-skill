@@ -1,0 +1,6 @@
+config.json
+.elemnt/
+__pycache__/
+*.pyc
+elemnt-map-*/
+.DS_Store
