@@ -102,6 +102,12 @@ try:
     assert out[1]["result"]["protocolVersion"] == "2025-06-18" and out[1]["result"]["instructions"]
     names = [t["name"] for t in out[2]["result"]["tools"]]
     assert len(names) == len(set(names)) >= 69 and all(t["inputSchema"]["type"] == "object" for t in out[2]["result"]["tools"])
+    tl = {t["name"]: t["inputSchema"] for t in out[2]["result"]["tools"]}
+    assert all(p.get("description") for sch in tl.values() for p in sch["properties"].values()), "empty parameter description"
+    assert tl["get_tileset"]["required"] == ["collection", "tileset"] and tl["list_collections"].get("required") is None
+    assert tl["get_features"]["properties"]["limit"]["type"] == "integer" and tl["place_nearby"]["properties"]["lat"]["type"] == "number"
+    assert tl["import_data"]["properties"]["replace"]["type"] == "boolean" and "type" not in tl["import_data"]["properties"]["source"]
+    assert all(set(sch.get("required", [])) <= set(sch["properties"]) for sch in tl.values()), "required names a missing parameter"
     assert out[3]["result"]["isError"] is False and json.loads(out[3]["result"]["content"][0]["text"])["ok"]
     assert out[4]["result"]["isError"] is True and out[5]["error"]["code"] == -32601
     assert KEY not in r.stdout, "key leaked over MCP"

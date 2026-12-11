@@ -13,7 +13,7 @@ Credentials live in ~/.config/elemnt/config.json (chmod 600) and are never print
 import json, os, pathlib, secrets, sqlite3, sys, tempfile, time, uuid, zipfile
 import urllib.error, urllib.parse, urllib.request
 
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 DEFAULT_BASE = "https://app.elemnt.earth"
 PLACE_BASE = "https://place.elemnt.earth/api"
 CARTO_BASE = "https://carto.elemnt.earth"
@@ -279,9 +279,56 @@ def load_json_arg(v):
     return json.loads(v)
 
 
+# What a parameter means when a tool does not say, its JSON type, and which ones a tool cannot run without.
+# Parameters that take more than one shape (an object or a path, a string or a list) carry no type on purpose.
+PARAM_DOC = {
+    "collection": "collection id or alias", "feature": "feature id", "tileset": "tileset id or alias",
+    "view": "view id or alias", "module": "module id or catalog name", "job": "job id", "pipeline": "pipeline id",
+    "org": "organization id (default: the configured one)", "project": "project id (default: the configured one)",
+    "title": "human-readable title", "name": "display name", "description": "free text description",
+    "limit": "maximum number of items to return", "page": "page number, from 1", "offset": "number of items to skip",
+    "search": "text filter", "tag": "only items with this tag", "timeout": "seconds to wait before returning",
+    "country": "ISO 3166 two-letter country filter, e.g. JP", "datetime": "RFC 3339 instant or interval, e.g. 2026-01-01T00:00:00Z/..",
+    "parent_id": "id of the parent collection", "extent": "OGC extent object {spatial: {bbox: [[w,s,e,n]]}}",
+    "schema": "JSON Schema object for the collection", "geometry_dimension": "0 point, 1 line, 2 polygon, 3 solid",
+    "keywords": "list of keywords", "camera": "{center:[lon,lat], zoom, bearing?, pitch?}",
+    "layers": "list of view layers, same shape as create_view",
+}
+PARAM_TYPE = dict(
+    [(k, "integer") for k in ("limit", "page", "offset", "minzoom", "maxzoom", "timeout", "tail", "insert_batch_size",
+                              "geometry_dimension")] +
+    [(k, "number") for k in ("lat", "lon", "radius")] +
+    [(k, "boolean") for k in ("wait", "tile", "replace", "force_rebuild", "auto_zoom", "hard", "force", "embed_key")] +
+    [(k, "string") for k in (
+        "collection", "feature", "tileset", "view", "module", "job", "pipeline", "alias", "title", "name", "description",
+        "q", "country", "types", "format", "crs", "engine", "resolution", "variant", "style", "basemap", "out", "out_dir",
+        "api_key", "base_url", "access_token", "client_id", "client_secret", "org", "project", "method", "path", "service",
+        "prefix", "delimiter", "status", "search", "tag", "tags", "into", "layer", "on_invalid", "mode", "color", "color_by",
+        "label", "source_layer", "tile_url", "datetime", "sortby", "sort", "bbox", "yaml", "version", "group", "geometry",
+        "item_type", "parent", "parent_id", "datastore_id", "id", "module_py", "module_yaml", "requirements", "type")])
+_C, _CF, _CT = ["collection"], ["collection", "feature"], ["collection", "tileset"]
+REQUIRED = {
+    "get_collection": _C, "update_collection": _C, "delete_collection": _C, "restore_collection": _C, "get_schema": _C,
+    "suggest_schema": _C, "collection_stats": _C, "collection_jobs": _C, "list_tilesets": _C, "generate_tiles": _C,
+    "regenerate_tiles": _C, "export_collection": _C, "get_features": _C, "create_collection": ["alias"],
+    "get_feature": _CF, "update_feature": _CF, "delete_feature": _CF, "add_features": ["collection", "geojson"],
+    "replace_feature": ["collection", "feature", "geojson"],
+    "get_job": ["job"], "job_progress": ["job"], "wait_job": ["job"], "cancel_job": ["job"], "download_output": ["job"],
+    "upload_files": ["paths"], "import_data": ["source"],
+    "get_tileset": _CT, "delete_tileset": _CT, "update_tileset": _CT,
+    "get_module": ["module"], "run_module": ["module"], "delete_module": ["module"],
+    "register_module": ["module_py", "module_yaml"],
+    "get_style": ["view"], "get_view": ["view"], "update_view": ["view"], "delete_view": ["view"], "restore_view": ["view"],
+    "create_view": ["alias", "camera"], "get_pipeline": ["pipeline"], "delete_pipeline": ["pipeline"],
+    "api": ["path"], "place_nearby": ["lat", "lon"], "place_reverse": ["lat", "lon"], "place_get": ["id"],
+    "place_autocomplete": ["q"],
+}
+
+
 def tool(name, desc, params=None):
     def deco(fn):
-        TOOLS[name] = {"fn": fn, "description": desc, "params": params or {}}
+        filled = {k: (v or PARAM_DOC.get(k, k.replace("_", " "))) for k, v in (params or {}).items()}
+        TOOLS[name] = {"fn": fn, "description": desc, "params": filled}
         return fn
     return deco
 
@@ -1179,7 +1226,7 @@ def place_result(r, a):
     return res
 
 
-PLACE_COMMON = {"country": "ISO2 filter, e.g. TH (omit = worldwide)", "types": "comma list of layer types: food,hotel,fuel,retail,health,education,government,company,other",
+PLACE_COMMON = {"country": "ISO 3166 two-letter country filter, e.g. JP (omit = worldwide)", "types": "comma list of layer types: food,hotel,fuel,retail,health,education,government,company,other",
                 "limit": "default 10", "out": "optional .geojson path to save results as points"}
 
 
@@ -1607,8 +1654,12 @@ DESTRUCTIVE_PREFIXES = ("delete_", "logout", "cancel_job")
 def mcp_tool_list():
     out = []
     for name, t in TOOLS.items():
-        props = {k: {"description": str(v)} for k, v in (t["params"] or {}).items()}
-        required = [k for k, v in (t["params"] or {}).items() if str(v).lower().startswith("required")]
+        props = {}
+        for k, v in (t["params"] or {}).items():
+            props[k] = {"description": str(v)}
+            if k in PARAM_TYPE:
+                props[k]["type"] = PARAM_TYPE[k]
+        required = [k for k in REQUIRED.get(name, []) if k in props]
         schema = {"type": "object", "properties": props, "additionalProperties": True}
         if required:
             schema["required"] = required

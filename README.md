@@ -6,97 +6,236 @@ One skill (`elemnt`), one stdlib-only Python client (`elemnt.py`) that is also a
 
 ## Installation
 
+**Before you start, for every agent**
+
+1. Python 3.8 or newer on your PATH (`python3 --version`). Nothing else to install: the client uses the standard library only.
+2. An ELEMNT API key. In the ELEMNT web console open your project or organization settings, then API keys. You do not need it during install: the agent asks for it the first time and stores it in `~/.config/elemnt/config.json` (mode 600).
+
+Pick your agent below. Every path ends with the same check: ask the agent to "run elemnt whoami". It should ask for your key once, then answer with your organization and project.
+
+| Agent | Fastest way | What you get |
+|---|---|---|
+| [Claude Code](#claude-code) | plugin marketplace | skill, `/elemnt` command |
+| [Claude (Cowork, claude.ai)](#claude-cowork-and-claudeai) | save one file as a skill | skill |
+| [Claude Desktop](#claude-desktop) | MCP config | tools |
+| [Codex](#codex) | `npx skills add` or `codex mcp add` | skill, or tools |
+| [Gemini CLI](#gemini-cli) | `gemini extensions install` | skill and tools |
+| [Cursor](#cursor) | `npx skills add` or `.cursor/mcp.json` | skill, or tools |
+| [VS Code with GitHub Copilot](#vs-code-with-github-copilot) | `npx skills add` or `.vscode/mcp.json` | skill, or tools |
+| [Windsurf](#windsurf) | `npx skills add` or MCP config | skill, or tools |
+| [OpenCode, Cline, Goose, Amp and others](#opencode-cline-goose-amp-and-others) | `npx skills add` | skill |
+| [Any other MCP client](#any-other-mcp-client) | MCP config | tools |
+| [No agent](#no-agent-just-the-cli) | download one file | command line client |
+
+Skill or tools? The **skill** gives the agent the operating rules, the map flow and the product knowledge, and it runs the client from a shell. The **MCP server** gives the agent the same 69 tools as native tool calls and sends a short version of the rules. Where an agent supports both, install both: they work together.
+
 ### Claude Code
 
-```
-/plugin marketplace add elemnt-earth/elemnt-skill
-/plugin install elemnt@elemnt-skill
-```
+1. In a Claude Code session, add the marketplace and install the plugin:
 
-That is it. Start a new session and say what you want ("import ./parcels.gpkg and map it"), or run `/elemnt`. The first time, Claude asks for your ELEMNT API key and keeps it in `~/.config/elemnt/config.json` (mode 600).
+   ```
+   /plugin marketplace add elemnt-earth/elemnt-skill
+   /plugin install elemnt@elemnt-skill
+   ```
 
-From a shell instead of a session:
+   Or from a shell:
+
+   ```bash
+   claude plugin marketplace add elemnt-earth/elemnt-skill
+   claude plugin install elemnt@elemnt-skill
+   ```
+
+2. Start a new session.
+3. Say what you want ("import ./parcels.gpkg and map it"), or run `/elemnt whoami`.
+
+To try it from a local checkout without installing: `git clone https://github.com/elemnt-earth/elemnt-skill.git` then `claude --plugin-dir ./elemnt-skill/plugins/elemnt`.
+
+### Claude (Cowork and claude.ai)
+
+These install skills, not marketplaces.
+
+1. Download [`dist/SKILL.cowork.md`](dist/SKILL.cowork.md). It is the same skill with the client embedded at the bottom, so it is self-contained.
+2. Save it as a skill named `elemnt` (from the skill review card, or by pasting it into a new skill).
+3. In a new chat, ask "run elemnt whoami".
+
+### Claude Desktop
+
+1. Download the client:
+
+   ```bash
+   mkdir -p ~/.config/elemnt
+   curl -o ~/.config/elemnt/elemnt.py https://raw.githubusercontent.com/elemnt-earth/elemnt-skill/main/skills/elemnt/elemnt.py
+   ```
+
+2. Open Settings, Developer, Edit Config, and add the server to `claude_desktop_config.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "elemnt": {
+         "command": "python3",
+         "args": ["/Users/you/.config/elemnt/elemnt.py", "mcp"]
+       }
+     }
+   }
+   ```
+
+   Use the full path to the file. `~` is not expanded here.
+
+3. Restart Claude Desktop. The `elemnt` tools appear in the tools menu.
+
+### Codex
+
+Skill:
 
 ```bash
-claude plugin marketplace add elemnt-earth/elemnt-skill
-claude plugin install elemnt@elemnt-skill
+npx skills add elemnt-earth/elemnt-skill -a codex -g
 ```
 
-### Cowork and claude.ai
+`-g` installs for your user (`~/.codex/skills/`). Leave it out to install into the current project (`.agents/skills/`).
 
-Cowork installs skills, not marketplaces. Take `dist/SKILL.cowork.md` (the same skill with the client embedded at the bottom, so it is self-contained), and save it as a skill named `elemnt` from the skill review card, or paste it into a new skill.
-
-### Any agent that supports Agent Skills
-
-Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode, Windsurf and others read the same `SKILL.md`. The skill lives at `skills/elemnt/` with the client beside it:
+Tools (MCP), in addition or instead:
 
 ```bash
-npx skills add elemnt-earth/elemnt-skill
+mkdir -p ~/.config/elemnt
+curl -o ~/.config/elemnt/elemnt.py https://raw.githubusercontent.com/elemnt-earth/elemnt-skill/main/skills/elemnt/elemnt.py
+codex mcp add elemnt -- python3 ~/.config/elemnt/elemnt.py mcp
 ```
 
-The `skills` CLI asks which agents to install for and puts the folder where each one looks. Or copy `skills/elemnt/` by hand into your agent's skills directory.
+That writes this to `~/.codex/config.toml`, which you can also edit by hand:
 
-### Any MCP client
+```toml
+[mcp_servers.elemnt]
+command = "python3"
+args = ["/Users/you/.config/elemnt/elemnt.py", "mcp"]
+```
 
-The client is also a Model Context Protocol server (stdio). Download `elemnt.py`, then point your client at it:
+Start Codex and run `/mcp` to see the server, then ask "run elemnt whoami".
+
+### Gemini CLI
+
+One command installs the extension, which carries the MCP server, the skill, and a setting for your API key:
+
+```bash
+gemini extensions install https://github.com/elemnt-earth/elemnt-skill
+```
+
+1. Approve the install prompt. If it asks for the "ELEMNT API key" setting you can enter it now or skip it and let the agent ask later.
+2. Restart Gemini CLI.
+3. Ask "run elemnt whoami".
+
+Skill only, without the extension: `npx skills add elemnt-earth/elemnt-skill -a gemini-cli -g`.
+
+### Cursor
+
+Skill:
+
+```bash
+npx skills add elemnt-earth/elemnt-skill -a cursor -g
+```
+
+Tools (MCP): download the client as in the Claude Desktop step 1, then create `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for every project):
 
 ```json
 {
   "mcpServers": {
     "elemnt": {
       "command": "python3",
-      "args": ["/absolute/path/to/elemnt.py", "mcp"],
-      "env": { "ELEMNT_API_KEY": "<your ELEMNT API key>" }
+      "args": ["/Users/you/.config/elemnt/elemnt.py", "mcp"]
     }
   }
 }
 ```
 
-That block is the shape Cursor (`.cursor/mcp.json`), Claude Desktop, Windsurf and Gemini CLI (`settings.json`) use. VS Code with GitHub Copilot uses the same entry under `"servers"` in `.vscode/mcp.json`. Codex uses TOML in `~/.codex/config.toml`:
+Open Cursor Settings, MCP, and check that `elemnt` is listed and enabled. Then ask the agent "run elemnt whoami".
 
-```toml
-[mcp_servers.elemnt]
-command = "python3"
-args = ["/absolute/path/to/elemnt.py", "mcp"]
-env = { ELEMNT_API_KEY = "<your ELEMNT API key>" }
+### VS Code with GitHub Copilot
+
+Skill:
+
+```bash
+npx skills add elemnt-earth/elemnt-skill -a github-copilot -g
 ```
 
-`env` is optional: without it, the agent asks for the key once and the client stores it in `~/.config/elemnt/config.json`. The server sends its operating rules when it starts, so the agent knows to tile after import, to leave zooms to the engine, and to confirm before a destructive call.
+Tools (MCP): download the client as in the Claude Desktop step 1, then create `.vscode/mcp.json` in your workspace. VS Code uses `servers`, not `mcpServers`:
+
+```json
+{
+  "servers": {
+    "elemnt": {
+      "command": "python3",
+      "args": ["/Users/you/.config/elemnt/elemnt.py", "mcp"]
+    }
+  }
+}
+```
+
+Start the server from the code lens above the entry, switch Copilot Chat to agent mode, and ask "run elemnt whoami".
+
+### Windsurf
+
+Skill:
+
+```bash
+npx skills add elemnt-earth/elemnt-skill -a windsurf -g
+```
+
+Tools (MCP): download the client as in the Claude Desktop step 1, then add the same `mcpServers` block shown for Cursor to Windsurf's MCP config (open it from the MCP section of the Cascade settings) and refresh the server list.
+
+### OpenCode, Cline, Goose, Amp and others
+
+Any agent that supports Agent Skills reads the same folder. The `skills` CLI knows where each one keeps its skills:
+
+```bash
+npx skills add elemnt-earth/elemnt-skill              # asks which agents to install for
+npx skills add elemnt-earth/elemnt-skill -a opencode  # or name one: cline, goose, amp, ...
+npx skills add elemnt-earth/elemnt-skill --all        # every agent it finds on this machine
+```
+
+By hand: copy the `skills/elemnt/` folder (both files) into your agent's skills directory.
+
+### Any other MCP client
+
+The client is a Model Context Protocol server over stdio. Download `elemnt.py` (Claude Desktop step 1), then register it with:
+
+- command: `python3`
+- arguments: `/full/path/to/elemnt.py`, `mcp`
+- environment (optional): `ELEMNT_API_KEY`. Without it the agent asks for the key once and the client stores it. Other optional variables: `ELEMNT_API_BASE`, `ELEMNT_PROJECT_ID`.
+
+The server sends its operating rules when it starts, so the agent knows to tile after import, to leave zooms to the engine, and to confirm before a destructive call.
 
 A hosted app that only accepts remote MCP servers over HTTPS cannot start a local process. For those, a hosted ELEMNT MCP server is on the roadmap.
 
-### Gemini CLI
+### No agent, just the CLI
 
 ```bash
-gemini extensions install https://github.com/elemnt-earth/elemnt-skill
+curl -O https://raw.githubusercontent.com/elemnt-earth/elemnt-skill/main/skills/elemnt/elemnt.py
+python3 elemnt.py tools                                   # every tool with its parameters
+python3 elemnt.py configure '{"api_key":"<your key>"}'    # once
+python3 elemnt.py whoami
 ```
 
-One install brings the MCP server, the skill, and a setting for your API key.
+### Check that it works
 
-### Just the CLI, no agent
+Whatever you installed, these three steps prove the whole path:
 
-The client is useful on its own:
+1. "run elemnt whoami": the agent asks for your API key once, then shows your organization and project with the key masked.
+2. "search ELEMNT Place for coffee near Tokyo Station": works with no key, and proves the client can reach the network.
+3. "import this GeoJSON into ELEMNT and make a map": the agent uploads, imports, builds tiles on the platform, and hands back `style.json` and `map.html`.
 
-```bash
-curl -O https://raw.githubusercontent.com/elemnt-earth/elemnt-skill/main/plugins/elemnt/skills/elemnt/elemnt.py
-python3 elemnt.py tools
-```
-
-### Local checkout
-
-```bash
-git clone https://github.com/elemnt-earth/elemnt-skill.git
-claude --plugin-dir ./elemnt-skill/plugins/elemnt
-```
+If step 1 fails with `python3: command not found`, install Python 3.8 or newer. If an MCP client lists no tools, check that the path in its config is absolute and that `python3 /that/path/elemnt.py --version` prints a version.
 
 ## Updating
 
-```
-/plugin marketplace update elemnt-skill
-/plugin update elemnt@elemnt-skill
-```
+| Installed with | Update with |
+|---|---|
+| Claude Code plugin | `/plugin marketplace update elemnt-skill` then `/plugin update elemnt@elemnt-skill` |
+| Cowork or claude.ai skill | save the new `dist/SKILL.cowork.md` over the old skill |
+| `npx skills add` | `npx skills update` |
+| Gemini CLI extension | `gemini extensions update elemnt` |
+| A downloaded `elemnt.py` (MCP or CLI) | download the file again, then restart the MCP client |
 
-Cowork users re-save `dist/SKILL.cowork.md`. The skill checks the client version on every session and refreshes `~/.config/elemnt/elemnt.py` when the plugin is newer.
+The skill checks the client version on every session and refreshes `~/.config/elemnt/elemnt.py` when the installed skill is newer.
 
 ## The basic workflow
 

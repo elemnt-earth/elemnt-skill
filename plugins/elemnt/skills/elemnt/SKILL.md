@@ -15,7 +15,7 @@ This skill makes Claude two things at once:
 
 ## 1. Locate the client (every session, silent)
 
-The client is one stdlib-only Python file, `elemnt.py`, version 1.4.0. It ships in two ways, and the working copy always ends up at `~/.config/elemnt/elemnt.py` so the rest of this skill is the same everywhere:
+The client is one stdlib-only Python file, `elemnt.py`, version 1.4.1. It ships in two ways, and the working copy always ends up at `~/.config/elemnt/elemnt.py` so the rest of this skill is the same everywhere:
 
 1. **Plugin install (Claude Code).** `elemnt.py` sits next to this file, in the same `skills/elemnt/` folder of the installed plugin. Copy it into place whenever the working copy is missing or older:
 
@@ -24,7 +24,7 @@ The client is one stdlib-only Python file, `elemnt.py`, version 1.4.0. It ships 
    [ -f "$SRC/skills/elemnt/elemnt.py" ] && SRC="$SRC/skills/elemnt"
    mkdir -p ~/.config/elemnt
    [ "$(python3 ~/.config/elemnt/elemnt.py --version 2>/dev/null)" = "$(python3 "$SRC/elemnt.py" --version)" ] || cp "$SRC/elemnt.py" ~/.config/elemnt/elemnt.py
-   python3 ~/.config/elemnt/elemnt.py --version   # expect 1.4.0
+   python3 ~/.config/elemnt/elemnt.py --version   # expect 1.4.1
    ```
 
 2. **Any other agent that supports Agent Skills** (Codex, Gemini CLI, Cursor, GitHub Copilot and others). `elemnt.py` sits beside this file in the skill folder. Find that folder (it is where this `SKILL.md` was loaded from), then copy the client the same way: `mkdir -p ~/.config/elemnt && cp <skill folder>/elemnt.py ~/.config/elemnt/elemnt.py`, and check `--version`. If the agent already has the `elemnt` MCP tools connected, skip the shell and call those tools directly: they are the same 69 tools with the same names and arguments.

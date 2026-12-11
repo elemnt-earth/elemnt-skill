@@ -1,6 +1,6 @@
 {
   "name": "elemnt",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "ELEMNT ecosystem expert and operator for Claude. Hand it an API key and it imports data, builds tiles through the platform, queries features, searches places on place.elemnt.earth, picks basemaps from carto.elemnt.earth, and turns a collection into a MapLibre style.json plus HTML map preview.",
   "author": {
     "name": "ELEMNT",

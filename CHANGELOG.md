@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 (2026-12-11), sharper tool schemas
+
+- Every tool parameter now has a description. Parameters that had none (`collection`, `tileset`, `view`, `job` and others) take a shared one.
+- MCP input schemas carry JSON types for scalar parameters (integer, number, boolean, string). Parameters that accept more than one shape, such as an object or a file path, stay untyped on purpose.
+- MCP input schemas list the required parameters of each tool, for example `collection` and `tileset` for `get_tileset`.
+- The country filter example in the Place tools is now `JP`, in line with the other examples.
+- README: step by step installation for each agent, a check that it works, and how to update.
+
 ## 1.4.0 (2026-12-11), every agent, not only Claude
 
 - **MCP server.** `python3 elemnt.py mcp` runs the client as a Model Context Protocol server over stdio: the same 69 tools, with input schemas, read-only and destructive hints, and the operating rules sent in the `initialize` response. Works in any MCP client. Still standard library only.

@@ -1,6 +1,6 @@
 {
   "name": "elemnt",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "ELEMNT expert and operator: import data, build tiles through the platform, query features, search places, pick basemaps, and make MapLibre maps.",
   "mcpServers": {
     "elemnt": {
