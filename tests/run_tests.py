@@ -87,6 +87,28 @@ if mm.get("ok"):
     assert st["sources"]["data"]["tiles"] and any(l["id"] == "data-line" for l in st["layers"])
     assert KEY not in (tmp / "m1" / "map.html").read_text()
 mm2 = run("make_map", json.dumps({"tile_url": "pts.geojson", "geometry": "point", "out_dir": str(tmp / "m2"), "title": "Points"}))
+# ---- MCP server mode: the same tools over JSON-RPC on stdio
+msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "list_tilesets", "arguments": {"collection": "C1"}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_feature", "arguments": {"collection": "C1"}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "no/such"}]
+r = subprocess.run([sys.executable, str(CLIENT), "mcp"], env=env, capture_output=True, text=True, cwd=tmp,
+                   input="".join(json.dumps(m) + "\n" for m in msgs))
+out = {d["id"]: d for d in map(json.loads, r.stdout.splitlines())}
+try:
+    assert set(out) == {1, 2, 3, 4, 5}, "one reply per request and none for the notification"
+    assert out[1]["result"]["protocolVersion"] == "2025-06-18" and out[1]["result"]["instructions"]
+    names = [t["name"] for t in out[2]["result"]["tools"]]
+    assert len(names) == len(set(names)) >= 69 and all(t["inputSchema"]["type"] == "object" for t in out[2]["result"]["tools"])
+    assert out[3]["result"]["isError"] is False and json.loads(out[3]["result"]["content"][0]["text"])["ok"]
+    assert out[4]["result"]["isError"] is True and out[5]["error"]["code"] == -32601
+    assert KEY not in r.stdout, "key leaked over MCP"
+    print("[ok] mcp: initialize, tools/list, tools/call, error paths")
+except AssertionError as e:
+    fails.append(("mcp", str(e))); print("[FAIL] mcp", e)
+
 print("modules executed by the mock:", [m for m, _ in mock_api.S["exec"]])
 print("\nRESULT:", "ALL PASSED" if not fails else f"{len(fails)} FAILED: {fails}")
 sys.exit(1 if fails else 0)

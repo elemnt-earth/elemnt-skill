@@ -1,6 +1,8 @@
 ---
 name: elemnt
 description: ELEMNT ecosystem expert and operator. Knows app.elemnt.earth, place.elemnt.earth, carto.elemnt.earth and the rest; runs the platform like an MCP server with the user's API key (import, schema, tiles, features, views, pipelines, export, jobs, modules), searches places, and turns data into a MapLibre style.json plus HTML map preview.
+license: MIT
+compatibility: Needs Python 3.8 or newer and network access to app.elemnt.earth, place.elemnt.earth and carto.elemnt.earth. Works in any agent that supports Agent Skills; the same client also runs as an MCP server (elemnt.py mcp).
 ---
 
 # ELEMNT
@@ -13,7 +15,7 @@ This skill makes Claude two things at once:
 
 ## 1. Locate the client (every session, silent)
 
-The client is one stdlib-only Python file, `elemnt.py`, version 1.3.0. It ships in two ways, and the working copy always ends up at `~/.config/elemnt/elemnt.py` so the rest of this skill is the same everywhere:
+The client is one stdlib-only Python file, `elemnt.py`, version 1.4.0. It ships in two ways, and the working copy always ends up at `~/.config/elemnt/elemnt.py` so the rest of this skill is the same everywhere:
 
 1. **Plugin install (Claude Code).** `elemnt.py` sits next to this file, in the same `skills/elemnt/` folder of the installed plugin. Copy it into place whenever the working copy is missing or older:
 
@@ -22,17 +24,19 @@ The client is one stdlib-only Python file, `elemnt.py`, version 1.3.0. It ships 
    [ -f "$SRC/skills/elemnt/elemnt.py" ] && SRC="$SRC/skills/elemnt"
    mkdir -p ~/.config/elemnt
    [ "$(python3 ~/.config/elemnt/elemnt.py --version 2>/dev/null)" = "$(python3 "$SRC/elemnt.py" --version)" ] || cp "$SRC/elemnt.py" ~/.config/elemnt/elemnt.py
-   python3 ~/.config/elemnt/elemnt.py --version   # expect 1.3.0
+   python3 ~/.config/elemnt/elemnt.py --version   # expect 1.4.0
    ```
 
-2. **Pasted skill (Cowork, or a hand-copied SKILL.md).** The build in `dist/SKILL.cowork.md` carries the client verbatim as section 11 at the bottom of the file. If `~/.config/elemnt/elemnt.py` is missing or prints another version, write section 11 to that path.
+2. **Any other agent that supports Agent Skills** (Codex, Gemini CLI, Cursor, GitHub Copilot and others). `elemnt.py` sits beside this file in the skill folder. Find that folder (it is where this `SKILL.md` was loaded from), then copy the client the same way: `mkdir -p ~/.config/elemnt && cp <skill folder>/elemnt.py ~/.config/elemnt/elemnt.py`, and check `--version`. If the agent already has the `elemnt` MCP tools connected, skip the shell and call those tools directly: they are the same 69 tools with the same names and arguments.
+
+3. **Pasted skill (Cowork, or a hand-copied SKILL.md).** The build in `dist/SKILL.cowork.md` carries the client verbatim as section 11 at the bottom of the file. If `~/.config/elemnt/elemnt.py` is missing or prints another version, write section 11 to that path.
 
 Do not tell the user about this step. Below, `E` means `python3 ~/.config/elemnt/elemnt.py`.
 
 ## 2. First contact: get the API key, then work
 
 1. Run `E whoami`. If it returns `"ok": true` with a `project_id`, skip to the task.
-2. If it says not configured, ask the user for their ELEMNT API key in one short question (AskUserQuestion with an "I'll paste it" option, the key arrives through Other; or plain text if the tool is unavailable). Mention where to get one: ELEMNT web console, project or organization settings, API keys (or the Integrate panel). Ask for the base URL only if the user is not on the default `https://app.elemnt.earth`.
+2. If it says not configured, ask the user for their ELEMNT API key in one short question (in Claude: AskUserQuestion with an "I'll paste it" option, the key arrives through Other; in any other agent, or when that tool is unavailable: plain text). Mention where to get one: ELEMNT web console, project or organization settings, API keys (or the Integrate panel). Ask for the base URL only if the user is not on the default `https://app.elemnt.earth`.
 3. Save and verify: `E configure '{"api_key":"<key>"}'` (add `"base_url"` when needed). The client stores it in `~/.config/elemnt/config.json` (mode 600) and reads org and project from the key.
 4. If the key is organization-scoped (no single project), run `E list_projects`, let the user pick, then `E use_project project=<id>`.
 5. Continue the original request straight away. Do not make the user repeat it.
@@ -223,7 +227,7 @@ Import: GeoPackage, GeoJSON, NDJSON, Shapefile, FlatGeobuf, GeoParquet, by file,
 - **v0.0.5, in development:** your map, styled and published. Raster collections render in a view, basemaps and layer styles are editable, and a view publishes as an embed with a publishable key. No date: the partner portal Upcoming view carries the live target.
 - **Data version control, in development:** branch a feature collection, see its full history, roll back to an earlier state; merge and side by side diff follow. Never attach a quarter to it; the partner portal Upcoming view carries the live target.
 - **Q1 2027:** real-time collaborative editing and the full per-feature change history.
-- **Roadmap, dates not announced:** bring-your-own-datastore, self-hosting and bring-your-own-cloud, an open processing engine for partner-supplied modules, OGC API Features Part 3 / Tiles / Processes, a public developer documentation site, an official MCP server, Zarr serving.
+- **Roadmap, dates not announced:** bring-your-own-datastore, self-hosting and bring-your-own-cloud, an open processing engine for partner-supplied modules, OGC API Features Part 3 / Tiles / Processes, a public developer documentation site, a hosted MCP server (the client in this skill already runs as a local one: `elemnt.py mcp`), Zarr serving.
 - A command-line client (`elemnt`) and a Python SDK for writing modules exist; public install instructions are not published yet, so do not promise one.
 
 ### What ELEMNT does not build
@@ -271,11 +275,12 @@ This is the Cowork build: the client is embedded here so a pasted skill is self-
 
 ```python
 #!/usr/bin/env python3
-"""elemnt: MCP-style command line client for the ELEMNT platform APIs (stdlib only).
+"""elemnt: command line client and MCP server for the ELEMNT platform APIs (stdlib only).
 
-  python3 elemnt.py tools                         list every tool + its params (like MCP tools/list)
-  python3 elemnt.py <tool> '{"json":"args"}'      call a tool (like MCP tools/call)
+  python3 elemnt.py tools                         list every tool + its params
+  python3 elemnt.py <tool> '{"json":"args"}'      call a tool
   python3 elemnt.py <tool> key=value key2=value2  same, shell friendly (values parsed as JSON when possible)
+  python3 elemnt.py mcp                           run as a Model Context Protocol server over stdio
 
 Every call prints one JSON object on stdout: {"ok": true, "result": ...} or
 {"ok": false, "error": ..., "status": <http>, "detail": ...}. Progress goes to stderr.
@@ -284,7 +289,7 @@ Credentials live in ~/.config/elemnt/config.json (chmod 600) and are never print
 import json, os, pathlib, secrets, sqlite3, sys, tempfile, time, uuid, zipfile
 import urllib.error, urllib.parse, urllib.request
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 DEFAULT_BASE = "https://app.elemnt.earth"
 PLACE_BASE = "https://place.elemnt.earth/api"
 CARTO_BASE = "https://carto.elemnt.earth"
@@ -1858,9 +1863,100 @@ def parse_args(argv):
     return out
 
 
+# ------------------------------------------------------------------ MCP server (stdio, JSON-RPC 2.0)
+MCP_PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
+MCP_INSTRUCTIONS = (
+    "ELEMNT platform tools (app.elemnt.earth), ELEMNT Place search and ELEMNT Cartographer basemaps. "
+    "Start with whoami. If it says not configured, ask the user for their ELEMNT API key and call configure; "
+    "never echo the key. Rules: (1) imported data always gets tiled, which import_data does by itself; "
+    "(2) tiles are built only by the platform, never locally, and tile files are never uploaded; "
+    "(3) leave minzoom and maxzoom unset unless the user asks, the tile engine plans them from the data; "
+    "(4) confirm with the user before any hard delete, import with replace, delete_tileset, delete_pipeline or "
+    "delete_module; (5) after data lands, offer a map once and build it with make_map; "
+    "(6) place results carry the attribution the tool returns. Tools return JSON text; file outputs are "
+    "written to the path given in out or out_dir on the machine that runs this server.")
+READ_ONLY_PREFIXES = ("get_", "list_", "place_", "carto_", "collection_", "job_progress", "whoami", "health",
+                      "conformance", "suggest_schema", "wait_job")
+DESTRUCTIVE_PREFIXES = ("delete_", "logout", "cancel_job")
+
+
+def mcp_tool_list():
+    out = []
+    for name, t in TOOLS.items():
+        props = {k: {"description": str(v)} for k, v in (t["params"] or {}).items()}
+        required = [k for k, v in (t["params"] or {}).items() if str(v).lower().startswith("required")]
+        schema = {"type": "object", "properties": props, "additionalProperties": True}
+        if required:
+            schema["required"] = required
+        out.append({"name": name, "description": t["description"], "inputSchema": schema,
+                    "annotations": {"readOnlyHint": name.startswith(READ_ONLY_PREFIXES),
+                                    "destructiveHint": name.startswith(DESTRUCTIVE_PREFIXES),
+                                    "openWorldHint": True}})
+    return out
+
+
+def mcp_call(name, args):
+    try:
+        if name not in TOOLS:
+            raise ToolError(f"unknown tool '{name}'")
+        result = TOOLS[name]["fn"](args or {})
+        text, err = json.dumps({"ok": True, "tool": name, "result": result}, ensure_ascii=False), False
+    except ToolError as e:
+        text, err = json.dumps({"ok": False, "tool": name, "error": str(e), "status": e.status,
+                                "detail": e.detail}, ensure_ascii=False), True
+    except (KeyError, ValueError, TypeError) as e:
+        text, err = json.dumps({"ok": False, "tool": name, "error": f"bad or missing argument: {e}",
+                                "params": TOOLS.get(name, {}).get("params")}, ensure_ascii=False), True
+    return {"content": [{"type": "text", "text": scrub(text)}], "isError": err}
+
+
+def mcp_serve():
+    """Line-delimited JSON-RPC on stdin/stdout. Only protocol messages go to stdout; progress goes to stderr."""
+    def send(msg):
+        sys.stdout.write(json.dumps(msg, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except ValueError:
+            send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
+            continue
+        if not isinstance(req, dict):
+            send({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "batch requests are not supported"}})
+            continue
+        rid, method, params = req.get("id"), req.get("method"), req.get("params") or {}
+        if rid is None:                       # a notification (for example notifications/initialized): no reply
+            continue
+        if method == "initialize":
+            want = params.get("protocolVersion")
+            result = {"protocolVersion": want if want in MCP_PROTOCOLS else MCP_PROTOCOLS[0],
+                      "capabilities": {"tools": {"listChanged": False}},
+                      "serverInfo": {"name": "elemnt", "title": "ELEMNT", "version": __version__},
+                      "instructions": MCP_INSTRUCTIONS}
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": mcp_tool_list()}
+        elif method == "tools/call":
+            result = mcp_call(params.get("name"), params.get("arguments"))
+        elif method in ("resources/list", "prompts/list", "resources/templates/list"):
+            result = {method.split("/")[0] if "templates" not in method else "resourceTemplates": []}
+        else:
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"method not found: {method}"}})
+            continue
+        send({"jsonrpc": "2.0", "id": rid, "result": result})
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--version":
         print(__version__)
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "mcp":
+        mcp_serve()
         return
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "tools"):
         print(json.dumps({"tools": [{"name": n, "description": t["description"], "params": t["params"]}

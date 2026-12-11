@@ -1,0 +1,20 @@
+{
+  "name": "elemnt",
+  "version": "1.4.0",
+  "description": "ELEMNT expert and operator: import data, build tiles through the platform, query features, search places, pick basemaps, and make MapLibre maps.",
+  "mcpServers": {
+    "elemnt": {
+      "command": "python3",
+      "args": ["${extensionPath}${/}skills${/}elemnt${/}elemnt.py", "mcp"]
+    }
+  },
+  "contextFileName": "GEMINI.md",
+  "settings": [
+    {
+      "name": "ELEMNT API key",
+      "description": "Your ELEMNT API key (project or organization scope). Optional: without it the skill asks once and stores it itself.",
+      "envVar": "ELEMNT_API_KEY",
+      "sensitive": true
+    }
+  ]
+}

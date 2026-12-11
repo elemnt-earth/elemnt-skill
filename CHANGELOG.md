@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 (2026-12-11), every agent, not only Claude
+
+- **MCP server.** `python3 elemnt.py mcp` runs the client as a Model Context Protocol server over stdio: the same 69 tools, with input schemas, read-only and destructive hints, and the operating rules sent in the `initialize` response. Works in any MCP client. Still standard library only.
+- **Agent Skills location.** The skill is also published at `skills/elemnt/` (generated from the plugin source by `scripts/build.py`), which is where the `skills` CLI, Gemini CLI extensions and other agents look. `SKILL.md` gained the standard `license` and `compatibility` fields and tells a non-Claude agent where the client is.
+- **Gemini CLI extension.** `gemini-extension.json` and `GEMINI.md`: one install brings the MCP server, the skill and a setting for the API key.
+- **AGENTS.md** for agents that read it (Codex, Cursor, GitHub Copilot and others): how to use the skill, the rules that always hold, and how to work on this repository.
+- README: a "Use it from any agent" section with the setup for each client.
+
 ## 1.3.0 (2026-12-11), synced to the platform at v0.0.4
 
 Re-read against the platform services, the catalog modules, and the release record. 69 tools (was 54).

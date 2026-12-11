@@ -1,8 +1,8 @@
 # elemnt-skill
 
-A Claude plugin that knows the ELEMNT ecosystem and operates the platform like an MCP server. Hand it an API key and it imports data, builds tiles through the platform, queries features, searches places, picks a basemap, and turns a collection into a MapLibre `style.json` with an HTML preview.
+An agent skill and MCP server that knows the ELEMNT ecosystem and operates the platform. It started as a Claude plugin and now works in any agent that supports Agent Skills or the Model Context Protocol. Hand it an API key and it imports data, builds tiles through the platform, queries features, searches places, picks a basemap, and turns a collection into a MapLibre `style.json` with an HTML preview.
 
-One skill (`elemnt`), one slash command (`/elemnt`), one stdlib-only Python client (`elemnt.py`). No dependencies, no build step for users.
+One skill (`elemnt`), one stdlib-only Python client (`elemnt.py`) that is also an MCP server, and a `/elemnt` slash command for Claude Code. No dependencies, no build step for users.
 
 ## Installation
 
@@ -26,7 +26,54 @@ claude plugin install elemnt@elemnt-skill
 
 Cowork installs skills, not marketplaces. Take `dist/SKILL.cowork.md` (the same skill with the client embedded at the bottom, so it is self-contained), and save it as a skill named `elemnt` from the skill review card, or paste it into a new skill.
 
-### Just the CLI, no Claude
+### Any agent that supports Agent Skills
+
+Codex, Gemini CLI, Cursor, GitHub Copilot, OpenCode, Windsurf and others read the same `SKILL.md`. The skill lives at `skills/elemnt/` with the client beside it:
+
+```bash
+npx skills add elemnt-earth/elemnt-skill
+```
+
+The `skills` CLI asks which agents to install for and puts the folder where each one looks. Or copy `skills/elemnt/` by hand into your agent's skills directory.
+
+### Any MCP client
+
+The client is also a Model Context Protocol server (stdio). Download `elemnt.py`, then point your client at it:
+
+```json
+{
+  "mcpServers": {
+    "elemnt": {
+      "command": "python3",
+      "args": ["/absolute/path/to/elemnt.py", "mcp"],
+      "env": { "ELEMNT_API_KEY": "<your ELEMNT API key>" }
+    }
+  }
+}
+```
+
+That block is the shape Cursor (`.cursor/mcp.json`), Claude Desktop, Windsurf and Gemini CLI (`settings.json`) use. VS Code with GitHub Copilot uses the same entry under `"servers"` in `.vscode/mcp.json`. Codex uses TOML in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.elemnt]
+command = "python3"
+args = ["/absolute/path/to/elemnt.py", "mcp"]
+env = { ELEMNT_API_KEY = "<your ELEMNT API key>" }
+```
+
+`env` is optional: without it, the agent asks for the key once and the client stores it in `~/.config/elemnt/config.json`. The server sends its operating rules when it starts, so the agent knows to tile after import, to leave zooms to the engine, and to confirm before a destructive call.
+
+A hosted app that only accepts remote MCP servers over HTTPS cannot start a local process. For those, a hosted ELEMNT MCP server is on the roadmap.
+
+### Gemini CLI
+
+```bash
+gemini extensions install https://github.com/elemnt-earth/elemnt-skill
+```
+
+One install brings the MCP server, the skill, and a setting for your API key.
+
+### Just the CLI, no agent
 
 The client is useful on its own:
 
@@ -90,11 +137,14 @@ plugins/elemnt/
   .claude-plugin/plugin.json           the plugin manifest
   skills/elemnt/SKILL.md               the skill: operating rules, intent routing, the map flow,
                                        the ELEMNT ecosystem knowledge, an API map
-  skills/elemnt/elemnt.py              the client, 69 tools, stdlib only, Python 3.8+
+  skills/elemnt/elemnt.py              the client and MCP server, 69 tools, stdlib only, Python 3.8+
   commands/elemnt.md                   /elemnt
+skills/elemnt/                         built: the same skill at the standard Agent Skills location
+gemini-extension.json, GEMINI.md       the Gemini CLI extension
+AGENTS.md                              instructions for agents that read AGENTS.md
 dist/SKILL.cowork.md                   built: SKILL.md + the client embedded, for Cowork
 scripts/build.py                       builds dist/ and checks versions and punctuation
-tests/run_tests.py                     end-to-end tests against a local mock of the routes
+tests/run_tests.py                     end-to-end tests against a local mock of the routes, plus an MCP protocol test
 examples/                              a style.json and map.html produced by make_map
 ```
 
@@ -168,11 +218,11 @@ The full playbook is section 8 of the skill.
 
 ```bash
 python3 tests/run_tests.py       # needs no credentials; make_map is skipped offline
-python3 scripts/build.py         # rebuilds dist/SKILL.cowork.md, checks versions and punctuation
+python3 scripts/build.py         # rebuilds skills/elemnt/ and dist/SKILL.cowork.md, checks versions and punctuation
 claude plugin validate .         # marketplace and manifest
 ```
 
-Bump the version in `elemnt.py` (`__version__`), `plugins/elemnt/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` (entry and metadata), the "expect" line and section 1 of `SKILL.md`, and add a `CHANGELOG.md` entry. `scripts/build.py --check` fails until they all agree. Prose in this repo uses no em dash or en dash; the build checks that too.
+Bump the version in `elemnt.py` (`__version__`), `plugins/elemnt/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` (entry and metadata), `gemini-extension.json`, the "expect" line and section 1 of `SKILL.md`, and add a `CHANGELOG.md` entry. `scripts/build.py --check` fails until they all agree. Prose in this repo uses no em dash or en dash; the build checks that too.
 
 ## Known gaps
 

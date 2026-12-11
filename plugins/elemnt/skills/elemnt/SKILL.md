@@ -1,6 +1,8 @@
 ---
 name: elemnt
 description: ELEMNT ecosystem expert and operator. Knows app.elemnt.earth, place.elemnt.earth, carto.elemnt.earth and the rest; runs the platform like an MCP server with the user's API key (import, schema, tiles, features, views, pipelines, export, jobs, modules), searches places, and turns data into a MapLibre style.json plus HTML map preview.
+license: MIT
+compatibility: Needs Python 3.8 or newer and network access to app.elemnt.earth, place.elemnt.earth and carto.elemnt.earth. Works in any agent that supports Agent Skills; the same client also runs as an MCP server (elemnt.py mcp).
 ---
 
 # ELEMNT
@@ -13,7 +15,7 @@ This skill makes Claude two things at once:
 
 ## 1. Locate the client (every session, silent)
 
-The client is one stdlib-only Python file, `elemnt.py`, version 1.3.0. It ships in two ways, and the working copy always ends up at `~/.config/elemnt/elemnt.py` so the rest of this skill is the same everywhere:
+The client is one stdlib-only Python file, `elemnt.py`, version 1.4.0. It ships in two ways, and the working copy always ends up at `~/.config/elemnt/elemnt.py` so the rest of this skill is the same everywhere:
 
 1. **Plugin install (Claude Code).** `elemnt.py` sits next to this file, in the same `skills/elemnt/` folder of the installed plugin. Copy it into place whenever the working copy is missing or older:
 
@@ -22,17 +24,19 @@ The client is one stdlib-only Python file, `elemnt.py`, version 1.3.0. It ships 
    [ -f "$SRC/skills/elemnt/elemnt.py" ] && SRC="$SRC/skills/elemnt"
    mkdir -p ~/.config/elemnt
    [ "$(python3 ~/.config/elemnt/elemnt.py --version 2>/dev/null)" = "$(python3 "$SRC/elemnt.py" --version)" ] || cp "$SRC/elemnt.py" ~/.config/elemnt/elemnt.py
-   python3 ~/.config/elemnt/elemnt.py --version   # expect 1.3.0
+   python3 ~/.config/elemnt/elemnt.py --version   # expect 1.4.0
    ```
 
-2. **Pasted skill (Cowork, or a hand-copied SKILL.md).** The build in `dist/SKILL.cowork.md` carries the client verbatim as section 11 at the bottom of the file. If `~/.config/elemnt/elemnt.py` is missing or prints another version, write section 11 to that path.
+2. **Any other agent that supports Agent Skills** (Codex, Gemini CLI, Cursor, GitHub Copilot and others). `elemnt.py` sits beside this file in the skill folder. Find that folder (it is where this `SKILL.md` was loaded from), then copy the client the same way: `mkdir -p ~/.config/elemnt && cp <skill folder>/elemnt.py ~/.config/elemnt/elemnt.py`, and check `--version`. If the agent already has the `elemnt` MCP tools connected, skip the shell and call those tools directly: they are the same 69 tools with the same names and arguments.
+
+3. **Pasted skill (Cowork, or a hand-copied SKILL.md).** The build in `dist/SKILL.cowork.md` carries the client verbatim as section 11 at the bottom of the file. If `~/.config/elemnt/elemnt.py` is missing or prints another version, write section 11 to that path.
 
 Do not tell the user about this step. Below, `E` means `python3 ~/.config/elemnt/elemnt.py`.
 
 ## 2. First contact: get the API key, then work
 
 1. Run `E whoami`. If it returns `"ok": true` with a `project_id`, skip to the task.
-2. If it says not configured, ask the user for their ELEMNT API key in one short question (AskUserQuestion with an "I'll paste it" option, the key arrives through Other; or plain text if the tool is unavailable). Mention where to get one: ELEMNT web console, project or organization settings, API keys (or the Integrate panel). Ask for the base URL only if the user is not on the default `https://app.elemnt.earth`.
+2. If it says not configured, ask the user for their ELEMNT API key in one short question (in Claude: AskUserQuestion with an "I'll paste it" option, the key arrives through Other; in any other agent, or when that tool is unavailable: plain text). Mention where to get one: ELEMNT web console, project or organization settings, API keys (or the Integrate panel). Ask for the base URL only if the user is not on the default `https://app.elemnt.earth`.
 3. Save and verify: `E configure '{"api_key":"<key>"}'` (add `"base_url"` when needed). The client stores it in `~/.config/elemnt/config.json` (mode 600) and reads org and project from the key.
 4. If the key is organization-scoped (no single project), run `E list_projects`, let the user pick, then `E use_project project=<id>`.
 5. Continue the original request straight away. Do not make the user repeat it.
@@ -223,7 +227,7 @@ Import: GeoPackage, GeoJSON, NDJSON, Shapefile, FlatGeobuf, GeoParquet, by file,
 - **v0.0.5, in development:** your map, styled and published. Raster collections render in a view, basemaps and layer styles are editable, and a view publishes as an embed with a publishable key. No date: the partner portal Upcoming view carries the live target.
 - **Data version control, in development:** branch a feature collection, see its full history, roll back to an earlier state; merge and side by side diff follow. Never attach a quarter to it; the partner portal Upcoming view carries the live target.
 - **Q1 2027:** real-time collaborative editing and the full per-feature change history.
-- **Roadmap, dates not announced:** bring-your-own-datastore, self-hosting and bring-your-own-cloud, an open processing engine for partner-supplied modules, OGC API Features Part 3 / Tiles / Processes, a public developer documentation site, an official MCP server, Zarr serving.
+- **Roadmap, dates not announced:** bring-your-own-datastore, self-hosting and bring-your-own-cloud, an open processing engine for partner-supplied modules, OGC API Features Part 3 / Tiles / Processes, a public developer documentation site, a hosted MCP server (the client in this skill already runs as a local one: `elemnt.py mcp`), Zarr serving.
 - A command-line client (`elemnt`) and a Python SDK for writing modules exist; public install instructions are not published yet, so do not promise one.
 
 ### What ELEMNT does not build

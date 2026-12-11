@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""elemnt: MCP-style command line client for the ELEMNT platform APIs (stdlib only).
+"""elemnt: command line client and MCP server for the ELEMNT platform APIs (stdlib only).
 
-  python3 elemnt.py tools                         list every tool + its params (like MCP tools/list)
-  python3 elemnt.py <tool> '{"json":"args"}'      call a tool (like MCP tools/call)
+  python3 elemnt.py tools                         list every tool + its params
+  python3 elemnt.py <tool> '{"json":"args"}'      call a tool
   python3 elemnt.py <tool> key=value key2=value2  same, shell friendly (values parsed as JSON when possible)
+  python3 elemnt.py mcp                           run as a Model Context Protocol server over stdio
 
 Every call prints one JSON object on stdout: {"ok": true, "result": ...} or
 {"ok": false, "error": ..., "status": <http>, "detail": ...}. Progress goes to stderr.
@@ -12,7 +13,7 @@ Credentials live in ~/.config/elemnt/config.json (chmod 600) and are never print
 import json, os, pathlib, secrets, sqlite3, sys, tempfile, time, uuid, zipfile
 import urllib.error, urllib.parse, urllib.request
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 DEFAULT_BASE = "https://app.elemnt.earth"
 PLACE_BASE = "https://place.elemnt.earth/api"
 CARTO_BASE = "https://carto.elemnt.earth"
@@ -1586,9 +1587,100 @@ def parse_args(argv):
     return out
 
 
+# ------------------------------------------------------------------ MCP server (stdio, JSON-RPC 2.0)
+MCP_PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
+MCP_INSTRUCTIONS = (
+    "ELEMNT platform tools (app.elemnt.earth), ELEMNT Place search and ELEMNT Cartographer basemaps. "
+    "Start with whoami. If it says not configured, ask the user for their ELEMNT API key and call configure; "
+    "never echo the key. Rules: (1) imported data always gets tiled, which import_data does by itself; "
+    "(2) tiles are built only by the platform, never locally, and tile files are never uploaded; "
+    "(3) leave minzoom and maxzoom unset unless the user asks, the tile engine plans them from the data; "
+    "(4) confirm with the user before any hard delete, import with replace, delete_tileset, delete_pipeline or "
+    "delete_module; (5) after data lands, offer a map once and build it with make_map; "
+    "(6) place results carry the attribution the tool returns. Tools return JSON text; file outputs are "
+    "written to the path given in out or out_dir on the machine that runs this server.")
+READ_ONLY_PREFIXES = ("get_", "list_", "place_", "carto_", "collection_", "job_progress", "whoami", "health",
+                      "conformance", "suggest_schema", "wait_job")
+DESTRUCTIVE_PREFIXES = ("delete_", "logout", "cancel_job")
+
+
+def mcp_tool_list():
+    out = []
+    for name, t in TOOLS.items():
+        props = {k: {"description": str(v)} for k, v in (t["params"] or {}).items()}
+        required = [k for k, v in (t["params"] or {}).items() if str(v).lower().startswith("required")]
+        schema = {"type": "object", "properties": props, "additionalProperties": True}
+        if required:
+            schema["required"] = required
+        out.append({"name": name, "description": t["description"], "inputSchema": schema,
+                    "annotations": {"readOnlyHint": name.startswith(READ_ONLY_PREFIXES),
+                                    "destructiveHint": name.startswith(DESTRUCTIVE_PREFIXES),
+                                    "openWorldHint": True}})
+    return out
+
+
+def mcp_call(name, args):
+    try:
+        if name not in TOOLS:
+            raise ToolError(f"unknown tool '{name}'")
+        result = TOOLS[name]["fn"](args or {})
+        text, err = json.dumps({"ok": True, "tool": name, "result": result}, ensure_ascii=False), False
+    except ToolError as e:
+        text, err = json.dumps({"ok": False, "tool": name, "error": str(e), "status": e.status,
+                                "detail": e.detail}, ensure_ascii=False), True
+    except (KeyError, ValueError, TypeError) as e:
+        text, err = json.dumps({"ok": False, "tool": name, "error": f"bad or missing argument: {e}",
+                                "params": TOOLS.get(name, {}).get("params")}, ensure_ascii=False), True
+    return {"content": [{"type": "text", "text": scrub(text)}], "isError": err}
+
+
+def mcp_serve():
+    """Line-delimited JSON-RPC on stdin/stdout. Only protocol messages go to stdout; progress goes to stderr."""
+    def send(msg):
+        sys.stdout.write(json.dumps(msg, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except ValueError:
+            send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
+            continue
+        if not isinstance(req, dict):
+            send({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "batch requests are not supported"}})
+            continue
+        rid, method, params = req.get("id"), req.get("method"), req.get("params") or {}
+        if rid is None:                       # a notification (for example notifications/initialized): no reply
+            continue
+        if method == "initialize":
+            want = params.get("protocolVersion")
+            result = {"protocolVersion": want if want in MCP_PROTOCOLS else MCP_PROTOCOLS[0],
+                      "capabilities": {"tools": {"listChanged": False}},
+                      "serverInfo": {"name": "elemnt", "title": "ELEMNT", "version": __version__},
+                      "instructions": MCP_INSTRUCTIONS}
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": mcp_tool_list()}
+        elif method == "tools/call":
+            result = mcp_call(params.get("name"), params.get("arguments"))
+        elif method in ("resources/list", "prompts/list", "resources/templates/list"):
+            result = {method.split("/")[0] if "templates" not in method else "resourceTemplates": []}
+        else:
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"method not found: {method}"}})
+            continue
+        send({"jsonrpc": "2.0", "id": rid, "result": result})
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--version":
         print(__version__)
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "mcp":
+        mcp_serve()
         return
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "tools"):
         print(json.dumps({"tools": [{"name": n, "description": t["description"], "params": t["params"]}

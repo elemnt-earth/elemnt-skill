@@ -7,7 +7,7 @@
 What it does:
   1. Reads the plugin skill (plugins/elemnt/skills/elemnt/SKILL.md) and the client
      (plugins/elemnt/skills/elemnt/elemnt.py).
-  2. Writes dist/SKILL.cowork.md: the same skill with the client appended verbatim as
+  2. Copies both to skills/elemnt/ (the standard Agent Skills location) and writes dist/SKILL.cowork.md: the same skill with the client appended verbatim as
      section 11, for pasting into a Cowork skill or copying by hand.
   3. Checks that every version surface agrees (elemnt.py __version__, plugin.json,
      marketplace.json, the "expect" line in SKILL.md, the top CHANGELOG entry) and that
@@ -23,6 +23,8 @@ PLUGIN = ROOT / "plugins" / "elemnt"
 SKILL = PLUGIN / "skills" / "elemnt" / "SKILL.md"
 CLIENT = PLUGIN / "skills" / "elemnt" / "elemnt.py"
 DIST = ROOT / "dist" / "SKILL.cowork.md"
+PORTABLE = ROOT / "skills" / "elemnt"          # generated copy at the standard Agent Skills location
+GEMINI = ROOT / "gemini-extension.json"
 
 SECTION_11 = """
 ## 11. Client (`elemnt.py`)
@@ -42,6 +44,10 @@ def build():
     head = SKILL.read_text().rstrip() + "\n"
     DIST.parent.mkdir(parents=True, exist_ok=True)
     DIST.write_text(head + SECTION_11 + CLIENT.read_text() + "```\n")
+    # the same skill at skills/elemnt/, where the skills CLI, Gemini CLI extensions and other agents look
+    PORTABLE.mkdir(parents=True, exist_ok=True)
+    (PORTABLE / "SKILL.md").write_text(SKILL.read_text())
+    (PORTABLE / "elemnt.py").write_text(CLIENT.read_text())
     return DIST
 
 
@@ -62,6 +68,7 @@ def check():
         "SKILL.md expect line": (re.search(r"# expect (\S+)", skill) or [None, None])[1],
         "SKILL.md section 1 version": (re.search(r"`elemnt\.py`, version (\d+\.\d+\.\d+)", skill) or [None, None])[1],
         "CHANGELOG top entry": top.group(1) if top else None,
+        "gemini-extension.json version": json.loads(GEMINI.read_text()).get("version") if GEMINI.exists() else v,
     }
     if len(set(surfaces.values())) != 1:
         problems.append("version surfaces disagree: " + json.dumps(surfaces, indent=2))
@@ -74,7 +81,12 @@ def check():
             problems.append("dist/SKILL.cowork.md embeds a client that differs from elemnt.py (rebuild)")
         if not body.startswith(skill.rstrip()):
             problems.append("dist/SKILL.cowork.md head differs from SKILL.md (rebuild)")
-    for p in [SKILL, CLIENT, ROOT / "README.md", ROOT / "CHANGELOG.md", PLUGIN / "commands" / "elemnt.md"] + ([DIST] if DIST.exists() else []):
+    for name, src in (("SKILL.md", SKILL), ("elemnt.py", CLIENT)):
+        copy = PORTABLE / name
+        if not copy.exists() or copy.read_text() != src.read_text():
+            problems.append(f"skills/elemnt/{name} is missing or differs from the plugin source (rebuild)")
+    extra = [ROOT / n for n in ("AGENTS.md", "GEMINI.md") if (ROOT / n).exists()]
+    for p in [SKILL, CLIENT, ROOT / "README.md", ROOT / "CHANGELOG.md", PLUGIN / "commands" / "elemnt.md"] + extra + ([DIST] if DIST.exists() else []):
         txt = p.read_text()
         for ch, name in (("—", "em dash"), ("–", "en dash")):
             if ch in txt:
